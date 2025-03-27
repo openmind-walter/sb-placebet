@@ -64,12 +64,15 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
             const selection = market.runners.find(runner => runner.selectionId == placebet.SELECTION_ID);
             if (!selection) return await this.updatePlaceBetError(placebet.ID, "bookmaker market selection not found.");
             // if (market.betAllow == 0) return await this.updatePlaceBetError(placebet.ID, "bookmaker place bet bet not allowed ");
-            if (placebet?.SIZE < market?.minBet) {
-                return await this.updatePlaceBetError(placebet.ID, `Bet size ${placebet.SIZE} is below the minimum required: ${market?.minBet}.`);
-            }
 
-            if (placebet?.SIZE > market?.maxBet) {
-                return await this.updatePlaceBetError(placebet.ID, `Bet size ${placebet.SIZE} exceeds the maximum allowed: ${market?.maxBet}.`);
+            if (market.providerId != "0") { // if provider is betfair  not to check for min and max bet
+                if (placebet?.SIZE < market?.minBet) {
+                    return await this.updatePlaceBetError(placebet.ID, `Bet size ${placebet.SIZE} is below the minimum required: ${market?.minBet}.`);
+                }
+
+                if (placebet?.SIZE > market?.maxBet) {
+                    return await this.updatePlaceBetError(placebet.ID, `Bet size ${placebet.SIZE} exceeds the maximum allowed: ${market?.maxBet}.`);
+                }
             }
 
             // if (market.status != BookmakerStaus.OPEN) return await this.updatePlaceBetError(placebet.ID, `boomaker market not active ${market.status} `);
