@@ -51,7 +51,6 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
                 }
             });
 
-            client.release(); // Release the client back to the pool
         } catch (err) {
 
             this.logger.error(`Error connecting to database: ${err.message}`, OrderService.name);
