@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Client } from 'pg';
+import { Client, Pool } from 'pg';
 import { LoggerService } from 'src/common';
 import axios from 'axios';
 import { BettingType, Placebet, SIDE } from 'src/models/placeBet';
@@ -14,40 +14,53 @@ const { dragonflyClient, sbHashKey } = configuration;
 @Injectable()
 export class OrderService implements OnModuleInit, OnModuleDestroy {
 
-    private client: Client;
-    constructor(private logger: LoggerService, private readonly cacheService: CacheService) {
-    }
+
+    private pool: Pool;
+
+    constructor(private logger: LoggerService, private readonly cacheService: CacheService) { }
+
     async onModuleInit() {
         try {
-            this.client = new Client({
-                connectionString: process.env.POSTGRES_URL
+            this.pool = new Pool({
+                connectionString: process.env.POSTGRES_URL,
+                max: 10, // Adjust based on load
+                idleTimeoutMillis: 30000,
+                connectionTimeoutMillis: 5000,
             });
-            await this.client.connect();
 
-            this.client.on('notification', async (msg) => {
+            const client = await this.pool.connect();
+            client.query('LISTEN sb_placebet');
+
+            client.on('notification', async (msg) => {
                 console.log('=====================================================================================')
-                this.logger.info(`DB SB place bet notification, ${msg?.payload}`, OrderService.name);
-                const payloadObject = JSON.parse(msg?.payload) as Placebet;
 
-                if (payloadObject.BETTING_TYPE == BettingType.FANCY)
-                    await this.updateFancyPlaceOrder(payloadObject)
-                else if (payloadObject.BETTING_TYPE == BettingType.BOOKMAKER)
-                    await this.updateBookMakerPlaceOrder(payloadObject)
-                else {
-                    this.logger.error(` on SB placebet database notification :  bet type not handled ${JSON.stringify(payloadObject)} `, OrderService.name);
+                this.logger.info(`DB SB place bet notification received: ${msg?.payload}`, OrderService.name);
+
+                try {
+                    const payloadObject = JSON.parse(msg?.payload) as Placebet;
+
+                    if (payloadObject.BETTING_TYPE === BettingType.FANCY) {
+                        await this.updateFancyPlaceOrder(payloadObject);
+                    } else if (payloadObject.BETTING_TYPE === BettingType.BOOKMAKER) {
+                        await this.updateBookMakerPlaceOrder(payloadObject);
+                    } else {
+                        this.logger.error(`Unhandled bet type in DB notification: ${JSON.stringify(payloadObject)}`, OrderService.name);
+                    }
+                } catch (error) {
+                    this.logger.error(`Error processing notification: ${error.message}`, OrderService.name);
                 }
             });
-            await this.client.query('LISTEN sb_placebet');
 
+            client.release(); // Release the client back to the pool
         } catch (err) {
-            this.logger.error(` subscribe SB placebet database notification : can't connect to database`, OrderService.name);
+
+            this.logger.error(`Error connecting to database: ${err.message}`, OrderService.name);
             process.exit(1);
         }
-
     }
 
     async onModuleDestroy() {
-        await this.client.end();
+        await this.pool.end();
         console.log('Disconnected from PostgreSQL');
     }
 
@@ -141,6 +154,8 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     private async updatePlaceBetPennding(ID, PRICE_MATCHED, SIZE_MATCHED) {
         try {
+            const { betDelay } = configuration;
+            await new Promise(resolve => setTimeout(resolve, betDelay));
             const BF_BET_ID = generateGUID();
             const respose = (await axios.post(`${process.env.API_SERVER_URL}/v1/api/sb_placebet/status/update_pending`,
                 { ID, BF_BET_ID, PRICE_MATCHED, SIZE_MATCHED }))?.data;
