@@ -94,6 +94,10 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
                 return await this.updatePlaceBetError(placebet.ID, "  `Odds have changed.`");
             if (selection.layPrice != placebet.PRICE && placebet.SIDE == SIDE.LAY)
                 return await this.updatePlaceBetError(placebet.ID, "  `Odds have changed.`");
+            if (market?.providerId == "0") {
+                const { betDelay } = configuration;
+                await new Promise(resolve => setTimeout(resolve, betDelay));
+            }
             return await this.updatePlaceBetPennding(placebet.ID, placebet.PRICE, placebet.SIZE)
         } catch (error) {
             this.logger.error(`book maker place bet  validation and  update : ${error}`, OrderService.name);
@@ -153,8 +157,6 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     private async updatePlaceBetPennding(ID, PRICE_MATCHED, SIZE_MATCHED) {
         try {
-            const { betDelay } = configuration;
-            await new Promise(resolve => setTimeout(resolve, betDelay));
             const BF_BET_ID = generateGUID();
             const respose = (await axios.post(`${process.env.API_SERVER_URL}/v1/api/sb_placebet/status/update_pending`,
                 { ID, BF_BET_ID, PRICE_MATCHED, SIZE_MATCHED }))?.data;
