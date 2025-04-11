@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Client, Pool } from 'pg';
+import {  Pool, PoolClient } from 'pg';
 import { LoggerService } from 'src/common';
 import axios from 'axios';
 import { BettingType, Placebet, SIDE } from 'src/models/placeBet';
@@ -13,54 +13,70 @@ import { generateGUID, isUpdatedWithinLast5Minutes } from 'src/utlities';
 const { dragonflyClient, sbHashKey } = configuration;
 @Injectable()
 export class OrderService implements OnModuleInit, OnModuleDestroy {
-
-
     private pool: Pool;
+    private client: PoolClient;
+    private reconnectDelay = 5000; // ms
 
     constructor(private logger: LoggerService, private readonly cacheService: CacheService) { }
 
     async onModuleInit() {
-        try {
-            this.pool = new Pool({
-                connectionString: process.env.POSTGRES_URL,
-                max: 10, // Adjust based on load
-                idleTimeoutMillis: 30000,
-                connectionTimeoutMillis: 5000,
-            });
+        await this.connectToPostgres();
+    }
 
-            const client = await this.pool.connect();
-            client.query('LISTEN sb_placebet');
+    private async connectToPostgres() {
+        this.pool = new Pool({
+            connectionString: process.env.POSTGRES_URL,
+            max: 10,
+            idleTimeoutMillis: 30000,
+            connectionTimeoutMillis: 5000,
+        });
 
-            client.on('notification', async (msg) => {
-                console.log('=====================================================================================')
+        while (true) {
+            try {
+                this.client = await this.pool.connect();
+                await this.client.query('LISTEN sb_placebet');
 
-                this.logger.info(`DB SB place bet notification received: ${msg?.payload}`, OrderService.name);
+                this.client.on('notification', async (msg) => {
+                    this.logger.info(`DB SB place bet notification received: ${msg?.payload}`, OrderService.name);
 
-                try {
-                    const payloadObject = JSON.parse(msg?.payload) as Placebet;
+                    try {
+                        const payloadObject = JSON.parse(msg?.payload) as Placebet;
 
-                    if (payloadObject.BETTING_TYPE === BettingType.FANCY) {
-                        await this.updateFancyPlaceOrder(payloadObject);
-                    } else if (payloadObject.BETTING_TYPE === BettingType.BOOKMAKER) {
-                        await this.updateBookMakerPlaceOrder(payloadObject);
-                    } else {
-                        this.logger.error(`Unhandled bet type in DB notification: ${JSON.stringify(payloadObject)}`, OrderService.name);
+                        if (payloadObject.BETTING_TYPE === BettingType.FANCY) {
+                            await this.updateFancyPlaceOrder(payloadObject);
+                        } else if (payloadObject.BETTING_TYPE === BettingType.BOOKMAKER) {
+                            await this.updateBookMakerPlaceOrder(payloadObject);
+                        } else {
+                            this.logger.error(`Unhandled bet type: ${JSON.stringify(payloadObject)}`, OrderService.name);
+                        }
+                    } catch (error) {
+                        this.logger.error(`Error processing notification: ${error.message}`, OrderService.name);
                     }
-                } catch (error) {
-                    this.logger.error(`Error processing notification: ${error.message}`, OrderService.name);
-                }
-            });
+                });
 
-        } catch (err) {
+                this.client.on('end', () => {
+                    this.logger.error('PostgreSQL client connection ended. Reconnecting...', OrderService.name);
+                    setTimeout(() => this.connectToPostgres(), this.reconnectDelay);
+                });
 
-            this.logger.error(`Error connecting to database: ${err.message}`, OrderService.name);
-            process.exit(1);
+                this.client.on('error', (err) => {
+                    this.logger.error(`PostgreSQL client error: ${err.message}. Reconnecting...`, OrderService.name);
+                    setTimeout(() => this.connectToPostgres(), this.reconnectDelay);
+                });
+
+                break; // connected successfully, exit while loop
+
+            } catch (err) {
+                this.logger.error(`Failed to connect to PostgreSQL: ${err.message}. Retrying in ${this.reconnectDelay / 1000}s`, OrderService.name);
+                await new Promise(res => setTimeout(res, this.reconnectDelay));
+            }
         }
     }
 
     async onModuleDestroy() {
-        await this.pool.end();
-        console.log('Disconnected from PostgreSQL');
+        if (this.client) await this.client.release();
+        if (this.pool) await this.pool.end();
+        this.logger.info('Disconnected from PostgreSQL', OrderService.name);
     }
 
 
