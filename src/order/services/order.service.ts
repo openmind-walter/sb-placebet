@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import {  Pool, PoolClient } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { LoggerService } from 'src/common';
 import axios from 'axios';
 import { BettingType, Placebet, SIDE } from 'src/models/placeBet';
@@ -24,50 +24,60 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     }
 
     private async connectToPostgres() {
+        const maxRetries = 5;
+        let attempt = 0;
+
         this.pool = new Pool({
             connectionString: process.env.POSTGRES_URL,
-            max: 10,
+            max: 1,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 5000,
         });
 
-        while (true) {
+        while (attempt < maxRetries) {
+
             try {
                 this.client = await this.pool.connect();
                 await this.client.query('LISTEN sb_placebet');
 
                 this.client.on('notification', async (msg) => {
-                    this.logger.info(`DB SB place bet notification received: ${msg?.payload}`, OrderService.name);
+                    setImmediate(async () => {
+                        this.logger.info(`DB SB place bet notification received: ${msg?.payload}`, OrderService.name);
+                        try {
+                            const payloadObject = JSON.parse(msg?.payload) as Placebet;
 
-                    try {
-                        const payloadObject = JSON.parse(msg?.payload) as Placebet;
-
-                        if (payloadObject.BETTING_TYPE === BettingType.FANCY) {
-                            await this.updateFancyPlaceOrder(payloadObject);
-                        } else if (payloadObject.BETTING_TYPE === BettingType.BOOKMAKER) {
-                            await this.updateBookMakerPlaceOrder(payloadObject);
-                        } else {
-                            this.logger.error(`Unhandled bet type: ${JSON.stringify(payloadObject)}`, OrderService.name);
+                            if (payloadObject.BETTING_TYPE === BettingType.FANCY) {
+                                await this.updateFancyPlaceOrder(payloadObject);
+                            } else if (payloadObject.BETTING_TYPE === BettingType.BOOKMAKER) {
+                                await this.updateBookMakerPlaceOrder(payloadObject);
+                            } else {
+                                this.logger.error(`Unhandled bet type: ${JSON.stringify(payloadObject)}`, OrderService.name);
+                            }
+                        } catch (error) {
+                            this.logger.error(`Error processing notification: ${error.message}`, OrderService.name);
                         }
-                    } catch (error) {
-                        this.logger.error(`Error processing notification: ${error.message}`, OrderService.name);
-                    }
+                    });
                 });
 
                 this.client.on('end', () => {
-                    this.logger.error('PostgreSQL client connection ended. Reconnecting...', OrderService.name);
-                    setTimeout(() => this.connectToPostgres(), this.reconnectDelay);
+                    this.logger.error('PostgreSQL client connection ended. Exiting...', OrderService.name);
+                    process.exit(1);
                 });
 
                 this.client.on('error', (err) => {
-                    this.logger.error(`PostgreSQL client error: ${err.message}. Reconnecting...`, OrderService.name);
-                    setTimeout(() => this.connectToPostgres(), this.reconnectDelay);
+                    this.logger.error(`PostgreSQL client error: ${err.message}. Exiting...`, OrderService.name);
+                    process.exit(1);
                 });
 
-                break; // connected successfully, exit while loop
+                break;
 
             } catch (err) {
-                this.logger.error(`Failed to connect to PostgreSQL: ${err.message}. Retrying in ${this.reconnectDelay / 1000}s`, OrderService.name);
+                attempt++;
+                this.logger.error(`Failed to connect to PostgreSQL (attempt ${attempt}/${maxRetries}): ${err.message}`, OrderService.name);
+                if (attempt >= maxRetries) {
+                    this.logger.error('Exceeded maximum retry attempts. Exiting process.', OrderService.name);
+                    process.exit(1);
+                }
                 await new Promise(res => setTimeout(res, this.reconnectDelay));
             }
         }
@@ -132,7 +142,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
             const selection = market.runners.find(runner => runner.selectionId == placebet.SELECTION_ID);
             if (!selection)
-                return await this.updatePlaceBetError(placebet.ID, "Fancy market selection not found.");
+                return await this.updatePlaceBetError(placebet.ID, "The Fancy market is closed");
 
             // if (selection.betAllow == 0) {
             //     await this.updatePlaceBetError(placebet.ID, "Betting is not allowed.");
