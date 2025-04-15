@@ -103,23 +103,45 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
             if (!selection) return await this.updatePlaceBetError(placebet.ID, "bookmaker market selection not found.");
             // if (market.betAllow == 0) return await this.updatePlaceBetError(placebet.ID, "bookmaker place bet bet not allowed ");
 
-            if (market.providerId != "0") { // if provider is betfair  not to check for min and max bet
-                if (placebet?.SIZE < market?.minBet) {
-                    return await this.updatePlaceBetError(placebet.ID, `Bet size ${placebet.SIZE} is below the minimum required: ${market?.minBet}.`);
-                }
 
-                if (placebet?.SIZE > market?.maxBet) {
-                    return await this.updatePlaceBetError(placebet.ID, `Bet size ${placebet.SIZE} exceeds the maximum allowed: ${market?.maxBet}.`);
-                }
+            const minBet = market?.minBet;
+            const maxBet = market?.maxBet;
+
+            if (minBet != null && minBet > 0 && placebet?.SIZE < minBet) {
+                return await this.updatePlaceBetError(
+                    placebet.ID,
+                    `Bet size ${placebet.SIZE} is below the minimum required: ${minBet}.`
+                );
             }
+
+            if (maxBet != null && maxBet > 0 && placebet?.SIZE > maxBet) {
+                return await this.updatePlaceBetError(
+                    placebet.ID,
+                    `Bet size ${placebet.SIZE} exceeds the maximum allowed: ${maxBet}.`
+                );
+            }
+
 
             // if (market.status != BookmakerStaus.OPEN) return await this.updatePlaceBetError(placebet.ID, `boomaker market not active ${market.status} `);
             // if (selection.status != BookmakerRunnerStaus.ACTIVE)
             //     return await this.updatePlaceBetError(placebet.ID, `bookmaker market selection not active, selection status: ${selection.status} `);
-            if (selection.backPrice != placebet.PRICE && placebet.SIDE == SIDE.BACK)
-                return await this.updatePlaceBetError(placebet.ID, "  `Odds have changed.`");
-            if (selection.layPrice != placebet.PRICE && placebet.SIDE == SIDE.LAY)
-                return await this.updatePlaceBetError(placebet.ID, "  `Odds have changed.`");
+
+            const price = placebet.PRICE;
+
+            if (placebet.SIDE == SIDE.BACK) {
+                const validBackPrices = Array.isArray(selection.backPrice) ? selection.backPrice : [selection.backPrice];
+                if (!validBackPrices.includes(price)) {
+                    return await this.updatePlaceBetError(placebet.ID, "Odds have changed.");
+                }
+            }
+
+            if (placebet.SIDE == SIDE.LAY) {
+                const validLayPrices = Array.isArray(selection.layPrice) ? selection.layPrice : [selection.layPrice];
+                if (!validLayPrices.includes(price)) {
+                    return await this.updatePlaceBetError(placebet.ID, "Odds have changed.");
+                }
+            }
+
             if (market?.providerId == "0") {
                 const { betDelay } = configuration;
                 await new Promise(resolve => setTimeout(resolve, betDelay));

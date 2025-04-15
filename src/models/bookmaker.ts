@@ -4,10 +4,10 @@ import { Competition, EventType } from "./";
 export class BookmakerRunner {
     selectionId: number;
     runnerName: string;
-    backPrice: number;
-    layPrice: number;
-    backVolume: number;
-    layVolume: number;
+    backPrice: number | number[];
+    layPrice: number | number[];
+    backVolume: number  | number[];
+    layVolume: number | number[];
     handicap: number;
     sort: number;
     status: BookmakerRunnerStaus;
