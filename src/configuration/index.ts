@@ -1,5 +1,6 @@
 export default {
     dragonflyClient: 'DRAGONFLY',
     sbHashKey: 'sb_hash_set',
-    betDelay: 2.8 * 1000, // 2.8 seconds 
+    sbetDelay: 0.75 * 1000, // 0.75 seconds 
+    autoBfbetDelay:2.8 * 1000,// 2.8 seconds 
 };

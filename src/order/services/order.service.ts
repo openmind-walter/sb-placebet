@@ -10,7 +10,7 @@ import { CachedKeys } from 'src/common/cachedKeys';
 import { FancyMarket, } from 'src/models';
 import { generateGUID, isUpdatedWithinLast5Minutes } from 'src/utlities';
 
-const { dragonflyClient, sbHashKey } = configuration;
+const { dragonflyClient, sbHashKey, autoBfbetDelay, sbetDelay } = configuration;
 @Injectable()
 export class OrderService implements OnModuleInit, OnModuleDestroy {
     private pool: Pool;
@@ -142,10 +142,8 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
                 }
             }
 
-            if (market?.providerId == "0") {
-                const { betDelay } = configuration;
-                await new Promise(resolve => setTimeout(resolve, betDelay));
-            }
+            const delay = market?.providerId == "0" ? autoBfbetDelay : sbetDelay;
+            await new Promise(resolve => setTimeout(resolve, delay));
             return await this.updatePlaceBetPennding(placebet.ID, placebet.PRICE, placebet.SIZE)
         } catch (error) {
             this.logger.error(`book maker place bet  validation and  update : ${error}`, OrderService.name);
@@ -195,6 +193,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
                     return await this.updatePlaceBetError(placebet.ID,
                         `Odds have changed.`)
             }
+            await new Promise(resolve => setTimeout(resolve, sbetDelay));
             return await this.updatePlaceBetPennding(placebet.ID, placebet.PRICE, placebet.SIZE)
         }
         catch (error) {
