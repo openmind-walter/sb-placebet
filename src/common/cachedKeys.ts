@@ -3,10 +3,8 @@ export class CachedKeys {
     return `sb_${market_id}_${wl}_${service_id}_${provider_id}`
   }
 
-
-
   static getFancyHashField(eventId, serviceId, providerId) {
-    return `sb_fancy_store_${eventId}_${serviceId}_${providerId}`;
+    return `sb_fancy_${eventId}_${serviceId}_${providerId}`;
   }
 
   static getBookMakerHashField(eventId, serviceId, providerId) {
