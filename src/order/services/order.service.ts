@@ -7,8 +7,8 @@ import { BookmakerMarket } from 'src/models/bookmaker';
 import { CacheService } from 'src/cache/cache.service';
 import configuration from 'src/configuration';
 import { CachedKeys } from 'src/common/cachedKeys';
-import { FancyMarket, } from 'src/models';
-import { generateGUID, isUpdatedWithinLast5Minutes } from 'src/utlities';
+import { BookmakerRunnerStaus, FancyMarket, FancyRunnerStaus, } from 'src/models';
+import { generateGUID } from 'src/utlities';
 
 const { dragonflyClient, sbHashKey, autoBfbetDelay, sbetDelay } = configuration;
 @Injectable()
@@ -92,16 +92,21 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     private async updateBookMakerPlaceOrder(placebet: Placebet) {
         try {
-            const field = CachedKeys.getBookMakerHashField(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID);
-            const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field)
-            if (!marketHash) return await this.updatePlaceBetError(placebet.ID, "bookmaker market not found.");
+            const marketHash = await this.getBookmakerFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID);
+            if (!marketHash)
+            {
+                this.logger.error(`bookmaker market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , provider is ${placebet.PROVIDER_ID} `, OrderService.name);
+                return await this.updatePlaceBetError(placebet.ID, "bookmaker market not active."); 
+            }    
+           
             const market = JSON.parse(marketHash) as BookmakerMarket;
-            if (!isUpdatedWithinLast5Minutes(market.updatedAt))
-                return await this.updatePlaceBetError(placebet.ID, "bookmaker  market has not been updated within 5 minutes.");
-
             const selection = market.runners.find(runner => runner.selectionId == placebet.SELECTION_ID);
             if (!selection) return await this.updatePlaceBetError(placebet.ID, "bookmaker market selection not found.");
-            // if (market.betAllow == 0) return await this.updatePlaceBetError(placebet.ID, "bookmaker place bet bet not allowed ");
+
+            if (selection.status == BookmakerRunnerStaus.SUSPENDED) {
+                await this.updatePlaceBetError(placebet.ID, "The Bookmaker market is suspended");
+                return;
+            }
 
 
             const minBet = market?.minBet;
@@ -121,10 +126,6 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
                 );
             }
 
-
-            // if (market.status != BookmakerStaus.OPEN) return await this.updatePlaceBetError(placebet.ID, `boomaker market not active ${market.status} `);
-            // if (selection.status != BookmakerRunnerStaus.ACTIVE)
-            //     return await this.updatePlaceBetError(placebet.ID, `bookmaker market selection not active, selection status: ${selection.status} `);
 
             const price = placebet.PRICE;
 
@@ -149,25 +150,37 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
             this.logger.error(`book maker place bet  validation and  update : ${error}`, OrderService.name);
         }
     }
+
+    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string) {
+        try {
+            const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
+            const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
+            return marketHash;
+        } catch (error) {
+            this.logger.error(`error on get bookmaker from Cache : ${error}`, OrderService.name);
+        }
+
+    }
+
     private async updateFancyPlaceOrder(placebet: Placebet) {
         try {
-            const field = CachedKeys.getFancyHashField(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID);
-            const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
-            if (!marketHash)
-                return await this.updatePlaceBetError(placebet.ID, "Fancy market not found.");
+            const marketHash = await this.getFancyFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID);
+            if (!marketHash) {
+                this.logger.error(`fancy market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , service is ${placebet.SERVICE_ID} `, OrderService.name);
+                return await this.updatePlaceBetError(placebet.ID, "Fancy market not active.");
+            }
 
             const market = JSON.parse(marketHash) as FancyMarket;
-            if (!isUpdatedWithinLast5Minutes(market.updatedAt))
-                return await this.updatePlaceBetError(placebet.ID, "fancy market has not been updated within 5 minutes.");
+
 
             const selection = market.runners.find(runner => runner.selectionId == placebet.SELECTION_ID);
             if (!selection)
                 return await this.updatePlaceBetError(placebet.ID, "The Fancy market is closed");
 
-            // if (selection.betAllow == 0) {
-            //     await this.updatePlaceBetError(placebet.ID, "Betting is not allowed.");
-            //     return;
-            // }
+            if (selection.status == FancyRunnerStaus.SUSPENDED) {
+                await this.updatePlaceBetError(placebet.ID, "The Fancy market is suspended");
+                return;
+            }
             if (placebet?.SIZE < selection?.minBetSize) {
                 return await this.updatePlaceBetError(placebet.ID, `Bet size ${placebet.SIZE} is below the minimum required: ${selection?.minBetSize}`);
 
@@ -177,9 +190,6 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
                 return await this.updatePlaceBetError(placebet.ID, `Selection bet size ${placebet.SIZE} exceeds the maximum allowed: ${selection?.maxBetSize}.`);
             }
 
-
-            // if (selection.status == FancyRunnerStaus.ACTIVE)
-            //     return await this.updatePlaceBetError(placebet.ID, `fancy market selection not active, it is on ${selection.status} `);
             if (placebet.SIDE == SIDE.BACK) {
                 const match = selection.priceYes == placebet.PRICE
                 if (!match)
@@ -201,6 +211,16 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         }
     }
 
+
+    private async getFancyFromCache(EVENT_ID: string, SERVICE_ID, PROVIDER_ID) {
+        try {
+            const field = CachedKeys.getFancyHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
+            const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
+            return marketHash;
+        } catch (error) {
+            this.logger.error(`error  on get fancy from cache: ${error}`, OrderService.name);
+        }
+    }
 
     private async updatePlaceBetPennding(ID, PRICE_MATCHED, SIZE_MATCHED) {
         try {
