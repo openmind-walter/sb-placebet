@@ -16,6 +16,8 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     private pool: Pool;
     private client: PoolClient;
     private reconnectDelay = 5000; // ms
+    private readonly pendingBookmakerMarketRequests = new Map<string, Promise<any>>();
+    private readonly pendingFancyRequests = new Map<string, Promise<any>>();
 
     constructor(private logger: LoggerService, private readonly cacheService: CacheService) { }
 
@@ -93,12 +95,11 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     private async updateBookMakerPlaceOrder(placebet: Placebet) {
         try {
             const marketHash = await this.getBookmakerFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID);
-            if (!marketHash)
-            {
+            if (!marketHash) {
                 this.logger.error(`bookmaker market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , provider is ${placebet.PROVIDER_ID} `, OrderService.name);
-                return await this.updatePlaceBetError(placebet.ID, "bookmaker market not active."); 
-            }    
-           
+                return await this.updatePlaceBetError(placebet.ID, "bookmaker market not active.");
+            }
+
             const market = JSON.parse(marketHash) as BookmakerMarket;
             const selection = market.runners.find(runner => runner.selectionId == placebet.SELECTION_ID);
             if (!selection) return await this.updatePlaceBetError(placebet.ID, "bookmaker market selection not found.");
@@ -151,16 +152,31 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         }
     }
 
-    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string) {
-        try {
-            const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
-            const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
-            return marketHash;
-        } catch (error) {
-            this.logger.error(`error on get bookmaker from Cache : ${error}`, OrderService.name);
-        }
 
+    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string) {
+        const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
+
+        if (this.pendingBookmakerMarketRequests.has(field))
+            return this.pendingBookmakerMarketRequests.get(field);
+
+        const requestPromise = (async () => {
+            try {
+                const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
+                const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
+                return marketHash;
+            } catch (error) {
+                this.logger.error(`error on get bookmaker from Cache: ${error}`, OrderService.name);
+            } finally {
+                this.pendingBookmakerMarketRequests.delete(field);
+            }
+        })();
+
+        this.pendingBookmakerMarketRequests.set(field, requestPromise);
+        return requestPromise;
     }
+
+
+
 
     private async updateFancyPlaceOrder(placebet: Placebet) {
         try {
@@ -212,15 +228,27 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     }
 
 
-    private async getFancyFromCache(EVENT_ID: string, SERVICE_ID, PROVIDER_ID) {
-        try {
-            const field = CachedKeys.getFancyHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
-            const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
-            return marketHash;
-        } catch (error) {
-            this.logger.error(`error  on get fancy from cache: ${error}`, OrderService.name);
-        }
+
+    private async getFancyFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string) {
+        const field = CachedKeys.getFancyHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
+
+        if (this.pendingFancyRequests.has(field)) return this.pendingFancyRequests.get(field);
+
+        const requestPromise = (async () => {
+            try {
+                const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
+                return marketHash;
+            } catch (error) {
+                this.logger.error(`error on get fancy from cache: ${error}`, OrderService.name);
+            } finally {
+                this.pendingFancyRequests.delete(field);
+            }
+        })();
+
+        this.pendingFancyRequests.set(field, requestPromise);
+        return requestPromise;
     }
+
 
     private async updatePlaceBetPennding(ID, PRICE_MATCHED, SIZE_MATCHED) {
         try {
