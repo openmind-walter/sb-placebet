@@ -4,12 +4,12 @@ import configuration from 'src/configuration';
 
 @Injectable()
 export class CacheService implements OnModuleDestroy {
+
   private clients: { [name: string]: Redis } = {};
+  private readonly pendingHGetRequests = new Map<string, Promise<string | null>>();
 
   constructor() {
     this.initializeClient(configuration.dragonflyClient, process.env.DRAGONFLY_URL);
-  
-
   }
 
   private initializeClient(clientName: string, url: string) {
@@ -34,7 +34,7 @@ export class CacheService implements OnModuleDestroy {
     return redis ? await redis.setex(key, seconds, value) : null;
   }
 
- 
+
 
 
 
@@ -50,20 +50,34 @@ export class CacheService implements OnModuleDestroy {
     }
   }
 
-
-
   private getClient(clientName: string): Redis {
     return this.clients[clientName];
   }
 
-  async hset(client: string, key: string, field: string, value: string): Promise<void> {
-    const redis = this.getClient(client);
-    if (redis) await redis.hset(key, field, value);
-  }
-
   async hGet(client: string, key: string, field: string): Promise<string | null> {
-    const redis = this.getClient(client);
-    return redis ? await redis.hget(key, field) : null;
+    const cacheKey = `${client}::${key}::${field}`;
+
+    // Reuse ongoing request if exists
+    if (this.pendingHGetRequests.has(cacheKey)) {
+      return this.pendingHGetRequests.get(cacheKey);
+    }
+
+    const requestPromise = (async () => {
+      const redis = this.getClient(client);
+      if (!redis) return null;
+
+      try {
+        return await redis.hget(key, field);
+      } catch (error) {
+        console.error(`Error in hGet for ${cacheKey}:`, error);
+        this.pendingHGetRequests.delete(cacheKey);
+      } finally {
+        this.pendingHGetRequests.delete(cacheKey);
+      }
+    })();
+
+    this.pendingHGetRequests.set(cacheKey, requestPromise);
+    return requestPromise;
   }
 
   async onModuleDestroy() {
@@ -71,8 +85,5 @@ export class CacheService implements OnModuleDestroy {
       await client.quit();
     }
   }
-
- 
-
 
 }
