@@ -92,7 +92,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     private async updateBookMakerPlaceOrder(placebet: Placebet) {
         try {
-            const marketHash = await this.getBookmakerFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID);
+            const marketHash = await this.getBookmakerFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID,placebet.MARKET_ID);
             if (!marketHash) {
                 this.logger.error(`bookmaker market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , provider is ${placebet.PROVIDER_ID} `, OrderService.name);
                 return await this.updatePlaceBetError(placebet.ID, "bookmaker market not active.");
@@ -150,9 +150,9 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         }
     }
 
-    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string) {
+    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string,MARKET_ID:string) {
         try {
-            const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID);
+            const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID,MARKET_ID);
             const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
             return marketHash;
         } catch (error) {

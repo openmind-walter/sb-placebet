@@ -7,8 +7,11 @@ export class CachedKeys {
     return `sb_fancy_${eventId}_${serviceId}_${providerId}`;
   }
 
-  static getBookMakerHashField(eventId, serviceId, providerId) {
-    return `${providerId == '4' ? 'manual_market' : 'sb_BM'}_${eventId}_${serviceId}_${providerId}`;
+  static getBookMakerHashField(eventId, serviceId, providerId, MARKET_ID) {
+    if (providerId == '4')
+      return `manual_market_${eventId}_${serviceId}_${MARKET_ID}`;
+
+    return `sb_BM_${eventId}_${serviceId}_${providerId}`;
   }
   static getBookMakerPub(market_id, wl: number, serviceId, provider_id) {
     return `sb_${market_id}_${wl}_${serviceId}_${provider_id}`;
