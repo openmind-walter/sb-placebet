@@ -153,7 +153,8 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string, MARKET_ID: string) {
         try {
             const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID, MARKET_ID);
-            const key = PROVIDER_ID == '4' ? mnHashKey : sbHashKey
+            const key = PROVIDER_ID == '4' ? mnHashKey : sbHashKey;
+            console.log('key, field',key,field)
             const marketHash = await this.cacheService.hGet(dragonflyClient, key, field);
             return marketHash;
         } catch (error) {
