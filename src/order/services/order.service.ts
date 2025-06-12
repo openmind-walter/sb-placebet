@@ -10,7 +10,7 @@ import { CachedKeys } from 'src/common/cachedKeys';
 import { BookmakerRunnerStaus, FancyMarket, FancyRunnerStaus, } from 'src/models';
 import { generateGUID } from 'src/utlities';
 
-const { dragonflyClient, sbHashKey, autoBfbetDelay, sbetDelay } = configuration;
+const { dragonflyClient, sbHashKey, autoBfbetDelay, sbetDelay, mnHashKey } = configuration;
 @Injectable()
 export class OrderService implements OnModuleInit, OnModuleDestroy {
     private pool: Pool;
@@ -92,7 +92,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     private async updateBookMakerPlaceOrder(placebet: Placebet) {
         try {
-            const marketHash = await this.getBookmakerFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID,placebet.MARKET_ID);
+            const marketHash = await this.getBookmakerFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID, placebet.MARKET_ID);
             if (!marketHash) {
                 this.logger.error(`bookmaker market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , provider is ${placebet.PROVIDER_ID} `, OrderService.name);
                 return await this.updatePlaceBetError(placebet.ID, "bookmaker market not active.");
@@ -150,10 +150,11 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         }
     }
 
-    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string,MARKET_ID:string) {
+    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string, MARKET_ID: string) {
         try {
-            const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID,MARKET_ID);
-            const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
+            const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID, MARKET_ID);
+            const key = PROVIDER_ID == '4' ? mnHashKey : sbHashKey
+            const marketHash = await this.cacheService.hGet(dragonflyClient, key, field);
             return marketHash;
         } catch (error) {
             this.logger.error(`error on get bookmaker from Cache : ${error}`, OrderService.name);
