@@ -24,10 +24,11 @@ export function isUpdatedWithinLast5Minutes(updatedAtDate: string): boolean {
 
 
 
-export function generateGUID(id: string): string {
+export function generateGUID(id: string | number): string {
   const timestamp = Date.now();
-  const hashByte = crypto.createHash('sha256').update(id).digest()[0];
-  const randomByte = crypto.randomBytes(1)[0];
-  const randomNumber = (hashByte + randomByte) % 10; 
-  return `${timestamp}${randomNumber}`;
+  const hashByte = crypto.createHash('sha256').update(String(id)).digest()[0];
+  const randomBytes = crypto.randomBytes(2); 
+  const randomNumbers = Array.from(randomBytes).map(b => b % 10).join('');
+  const extra = hashByte % 10;
+  return `${timestamp}${extra}${randomNumbers}`;
 }
