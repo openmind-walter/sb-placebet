@@ -224,7 +224,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     private async updatePlaceBetPennding(ID, PRICE_MATCHED, SIZE_MATCHED) {
         try {
-            const BF_BET_ID = generateGUID();
+            const BF_BET_ID = generateGUID(ID);
             const respose = (await axios.post(`${process.env.API_SERVER_URL}/v1/api/sb_placebet/status/update_pending`,
                 { ID, BF_BET_ID, PRICE_MATCHED, SIZE_MATCHED }))?.data;
             this.logger.info(`update place bet to pennding, place bet id: ${ID} response , ${respose?.result}`, OrderService.name);
