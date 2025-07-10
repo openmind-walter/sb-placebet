@@ -32,3 +32,35 @@ export function generateGUID(id: string | number): string {
   const extra = hashByte % 10;
   return `${timestamp}${extra}${randomNumbers}`;
 }
+
+export  function extractBfStreamStatusValues(snapshot: Record<string, any>): any[] {
+  return Object.entries(snapshot)
+    .filter(([key]) => key.startsWith("bf_"))
+    .map(([, value]) => value);
+}
+
+
+export enum MarketStaus {
+    OPEN = "OPEN",
+    BALL_RUNNING = "BALL_RUNNING",
+    CLOSED = "CLOSED",
+    SUSPENDED = "SUSPENDED",
+    REMOVED = "REMOVED"
+}
+
+
+
+const ReverseMarketStatusMap: Record<number, MarketStaus> = {
+    1: MarketStaus.BALL_RUNNING,
+    2: MarketStaus.OPEN,
+    3: MarketStaus.SUSPENDED,
+    4: MarketStaus.CLOSED
+};
+
+export function getMarketUpdateStatus(status: number): MarketStaus {
+    const statusValue = ReverseMarketStatusMap[status];
+    if (!statusValue) {
+        return MarketStaus.OPEN
+    }
+    return statusValue;
+}
