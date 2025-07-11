@@ -53,10 +53,10 @@ export class BoxBetService {
             }
 
             const runner = marketStatus.r.find(
-                (r) => r.id == placebet.SELECTION_ID && (!r.ex?.hc ? true : placebet?.HANDICAP == r.ex?.hc
+                (r) => r.id == placebet?.SELECTION_ID && (r?.ex?.hc ? placebet?.HANDICAP == r?.ex?.hc : true
                 ))
 
-  
+
 
             if (!runner) {
                 this.logger.error(
@@ -66,8 +66,10 @@ export class BoxBetService {
                 return this.placebetService.updatePlaceBetError(placebet.ID, "Market not active.");
             }
 
-            const odds = placebet.SIDE == SIDE.BACK ? runner.ex.abp : runner.ex.alp;
-            const oddMatched = odds.includes(placebet.PRICE);
+            const odds = (placebet.SIDE == SIDE.BACK ? runner?.ex?.abp : runner?.ex?.alp) || [];
+            console.log("odds", odds);
+            console.log("runner", runner)
+            const oddMatched = odds?.includes(placebet.PRICE);
 
             if (!oddMatched) {
                 return await this.placebetService.updatePlaceBetError(placebet.ID, "Odds have changed.");
