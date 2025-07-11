@@ -53,14 +53,12 @@ export class BoxBetService {
             }
 
             const runner = marketStatus.r.find(
-                (r) => r.id == placebet.SELECTION_ID && placebet?.HANDICAP == r.h,
-            );
-               const runnerCheck = marketStatus.r.find(
-                (r) => r.id == placebet.SELECTION_ID 
-            );
+                (r) => r.id == placebet.SELECTION_ID && (!r.ex?.hc ? true : placebet?.HANDICAP == r.ex?.hc
+                ))
+
+  
 
             if (!runner) {
-                console.log( runnerCheck )
                 this.logger.error(
                     `Market runner not found from market status API. Placebet ID: ${placebet.ID}, Event ID: ${placebet.EVENT_ID}, Selection ID: ${placebet.SELECTION_ID}, Market ID: ${placebet.MARKET_ID}`,
                     BoxBetService.name,

@@ -29,6 +29,7 @@ export interface MarketUpdateRunner  {
         abs: number[]
         alp: number[]
         als: number[]
+        hc?:number 
     }
 }
 
