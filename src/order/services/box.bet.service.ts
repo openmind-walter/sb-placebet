@@ -44,19 +44,23 @@ export class BoxBetService {
 
             const status = getMarketUpdateStatus(marketStatus.st);
 
-            if (status === MarketStaus.SUSPENDED) {
+            if (status == MarketStaus.SUSPENDED) {
                 return this.placebetService.updatePlaceBetError(placebet.ID, "Market is Suspended.");
             }
 
-            if (status === MarketStaus.CLOSED) {
+            if (status == MarketStaus.CLOSED) {
                 return this.placebetService.updatePlaceBetError(placebet.ID, "Market is Closed.");
             }
 
             const runner = marketStatus.r.find(
-                (r) => r.id === placebet.SELECTION_ID && Number(placebet.HANDICAP) === r.h,
+                (r) => r.id == placebet.SELECTION_ID && placebet?.HANDICAP == r.h,
+            );
+               const runnerCheck = marketStatus.r.find(
+                (r) => r.id == placebet.SELECTION_ID 
             );
 
             if (!runner) {
+                console.log( runnerCheck )
                 this.logger.error(
                     `Market runner not found from market status API. Placebet ID: ${placebet.ID}, Event ID: ${placebet.EVENT_ID}, Selection ID: ${placebet.SELECTION_ID}, Market ID: ${placebet.MARKET_ID}`,
                     BoxBetService.name,
@@ -64,7 +68,7 @@ export class BoxBetService {
                 return this.placebetService.updatePlaceBetError(placebet.ID, "Market not active.");
             }
 
-            const odds = placebet.SIDE === SIDE.BACK ? runner.ex.abp : runner.ex.alp;
+            const odds = placebet.SIDE == SIDE.BACK ? runner.ex.abp : runner.ex.alp;
             const oddMatched = odds.includes(placebet.PRICE);
 
             if (!oddMatched) {

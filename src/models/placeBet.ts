@@ -12,7 +12,7 @@ export interface Placebet {
   EVENT_ID: string;
   SIDE: string;
   PERSISTENCE_TYPE: string;
-  HANDICAP: string;
+  HANDICAP: number;
   ORDER_TYPE: string;
   BETTING_TYPE: string;
   PROVIDER_ID: string;
