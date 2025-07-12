@@ -17,7 +17,7 @@ export class PLacebetNotficationService implements OnModuleInit, OnModuleDestroy
     ) { }
 
     async onModuleInit() {
-        // await this.connectToPostgres();
+      await this.connectToPostgres();
     }
 
  private queue: any[] = [];
