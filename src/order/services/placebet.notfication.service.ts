@@ -17,7 +17,7 @@ export class PLacebetNotficationService implements OnModuleInit, OnModuleDestroy
     ) { }
 
     async onModuleInit() {
-        await this.connectToPostgres();
+        // await this.connectToPostgres();
     }
 
  private queue: any[] = [];
@@ -53,12 +53,12 @@ private async connectToPostgres() {
       });
 
       this.client.on('end', () => {
-        this.logger.error('PostgreSQL client connection ended unexpectedly.', PLacebetNotficationService.name);
+        console.error('PostgreSQL client connection ended unexpectedly.', PLacebetNotficationService.name);
         process.exit(1);
       });
 
       this.client.on('error', (err) => {
-        this.logger.error(`PostgreSQL client error: ${err.message}`, PLacebetNotficationService.name);
+        console.error(`PostgreSQL client error: ${err.message}`, PLacebetNotficationService.name);
         process.exit(1);
       });
 
@@ -66,10 +66,10 @@ private async connectToPostgres() {
 
     } catch (err) {
       attempt++;
-      this.logger.error(`PostgreSQL connection attempt ${attempt}/${maxRetries} failed: ${err.message}`, PLacebetNotficationService.name);
+      console.error(`PostgreSQL connection attempt ${attempt}/${maxRetries} failed: ${err.message}`, PLacebetNotficationService.name);
 
       if (attempt >= maxRetries) {
-        this.logger.error('Exceeded maximum retry attempts. Exiting process.', PLacebetNotficationService.name);
+        console.error('Exceeded maximum retry attempts. Exiting process.', PLacebetNotficationService.name);
         process.exit(1);
       }
 
@@ -88,7 +88,7 @@ private async processQueue() {
 
     this.handleNotification(msg)
       .catch((err) => {
-        this.logger.error(`Error processing notification: ${err.message}`, PLacebetNotficationService.name);
+        console.error(`Error processing notification: ${err.message}`, PLacebetNotficationService.name);
       })
       .finally(() => {
         this.activeWorkers--;
@@ -110,7 +110,7 @@ private async handleNotification(msg: any) {
       } else if (payloadObject.BETTING_TYPE === BettingType.BOOKMAKER) {
         await this.bookmakerfancyService.updateBookMakerPlaceOrder(payloadObject);
       } else {
-        this.logger.error(`Unhandled bet type: ${JSON.stringify(payloadObject)}`, PLacebetNotficationService.name);
+        console.error(`Unhandled bet type: ${JSON.stringify(payloadObject)}`, PLacebetNotficationService.name);
       }
       break;
 
@@ -119,7 +119,7 @@ private async handleNotification(msg: any) {
       break;
 
     default:
-      this.logger.error(`Unhandled notification channel: ${msg.channel}`, PLacebetNotficationService.name);
+      console.error(`Unhandled notification channel: ${msg.channel}`, PLacebetNotficationService.name);
   }
 }
 

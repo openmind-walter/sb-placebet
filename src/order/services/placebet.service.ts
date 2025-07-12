@@ -1,4 +1,4 @@
-import { LoggerService } from 'src/common';
+import { LoggerService } from 'src/common/logger.service';
 import axios from 'axios';
 import { generateGUID } from 'src/utlities';
 
@@ -14,20 +14,20 @@ export class PlacebetService {
             this.logger.info(`update place bet to pennding, place bet id: ${ID} response , ${respose?.result}`, PlacebetService.name);
             return respose;
         } catch (error) {
-            this.logger.error(`Error update place bet to pennding , place bet id :${ID}, ${error.message}`, PlacebetService.name);
+            console.error(`Error update place bet to pennding , place bet id :${ID}, ${error.message}`, PlacebetService.name);
         }
     }
 
 
     async updatePlaceBetError(ID, MESSAGE) {
         try {
-            this.logger.error(`${ID}, ${MESSAGE}`, PlacebetService.name);
+            console.error(`${ID}, ${MESSAGE}`, PlacebetService.name);
             const respose = (await axios.post(`${process.env.API_SERVER_URL}/v1/api/sb_placebet/status/update_error`,
                 { ID, MESSAGE }))?.data;
             this.logger.info(` on update place Bet Error response of place bet id: ${ID} response, ${respose?.result}`, PlacebetService.name);
             return respose;
         } catch (error) {
-            this.logger.error(`Error on update placeBet error of place bet id :${ID}, ${error.message}`, PlacebetService.name);
+            console.error(`Error on update placeBet error of place bet id :${ID}, ${error.message}`, PlacebetService.name);
         }
     }
 }
