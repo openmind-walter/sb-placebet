@@ -37,7 +37,7 @@ export class BoxBetService {
             const [marketStatus] = await this.getMarketStatusStream([placebet.MARKET_ID]) || [];
 
             if (!marketStatus) {
-                console.error(
+               this.logger.error(
                     `Market not found from market status API. Placebet ID: ${placebet.ID}, Event ID: ${placebet.EVENT_ID}, Market ID: ${placebet.MARKET_ID}`,
                     BoxBetService.name,
                 );
@@ -61,7 +61,7 @@ export class BoxBetService {
 
 
             if (!runner) {
-                console.error(
+               this.logger.error(
                     `Market runner not found from market status API. Placebet ID: ${placebet.ID}, Event ID: ${placebet.EVENT_ID}, Selection ID: ${placebet.SELECTION_ID}, Market ID: ${placebet.MARKET_ID}`,
                     BoxBetService.name,
                 );
@@ -80,7 +80,7 @@ export class BoxBetService {
             return await this.placebetService.updatePlaceBetPennding(placebet.ID, placebet.PRICE, placebet.SIZE)
 
         } catch (err) {
-            console.error(
+           this.logger.error(
                 `Failed to update BF box bet: ${err.message}`,
                 BoxBetService.name,
             );
@@ -104,7 +104,7 @@ export class BoxBetService {
             const res = (response.data?.snapshot ? extractBfStreamStatusValues(response.data?.snapshot) : []) as MarketUpdate[];
             return res;
         } catch (error) {
-            console.error(
+           this.logger.error(
                 `get market status stream ${error}`,
                 BoxBetService.name,
             );
