@@ -56,15 +56,15 @@ export class BookmakerfancyService   {
             const price = placebet.PRICE;
 
             if (placebet.SIDE == SIDE.BACK) {
-                const validBackPrices = Array.isArray(selection.backPrice) ? selection.backPrice : [selection.backPrice];
-                if (!validBackPrices.includes(price)) {
+                const validBackPrices = Array.isArray(selection.backPrice) ? selection.backPrice[0] : selection.backPrice;
+                if (validBackPrices != price) {
                     return await this.placebetService.updatePlaceBetError(placebet.ID, "Odds have changed.");
                 }
             }
 
             if (placebet.SIDE == SIDE.LAY) {
-                const validLayPrices = Array.isArray(selection.layPrice) ? selection.layPrice : [selection.layPrice];
-                if (!validLayPrices.includes(price)) {
+                const validLayPrices = Array.isArray(selection.layPrice) ? selection.layPrice[0] : selection.layPrice;
+                if (validLayPrices != price) {
                     return await this.placebetService.updatePlaceBetError(placebet.ID, "Odds have changed.");
                 }
             }
@@ -77,7 +77,7 @@ export class BookmakerfancyService   {
         }
     }
 
-    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string, MARKET_ID: string) {
+     private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string, MARKET_ID: string) {
         try {
             const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID, MARKET_ID);
             const key = PROVIDER_ID == '4' ? mnHashKey : sbHashKey;
