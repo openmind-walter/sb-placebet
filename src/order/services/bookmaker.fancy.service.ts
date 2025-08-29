@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { LoggerService } from 'src/common/logger.service';
-import {  Placebet, SIDE } from 'src/models/placeBet';
+import { Placebet, SIDE } from 'src/models/placeBet';
 import { BookmakerMarket } from 'src/models/bookmaker';
 import { CacheService } from 'src/cache/cache.service';
 import configuration from 'src/configuration';
@@ -9,19 +9,19 @@ import { BookmakerRunnerStaus, FancyMarket, FancyRunnerStaus, } from 'src/models
 import { PlacebetService } from './placebet.service';
 
 
-const { dragonflyClient, sbHashKey, autoBfbetDelay, sbetDelay, mnHashKey } = configuration;
+const { redisBeClient: dragonflyClient, sbHashKey, autoBfbetDelay, sbetDelay, mnHashKey } = configuration;
 @Injectable()
-export class BookmakerfancyService   {
+export class BookmakerfancyService {
 
-    constructor(private logger: LoggerService, private readonly cacheService: CacheService, private placebetService:PlacebetService  ) { 
+    constructor(private logger: LoggerService, private readonly cacheService: CacheService, private placebetService: PlacebetService) {
     }
 
-  
-        async updateBookMakerPlaceOrder(placebet: Placebet) {
+
+    async updateBookMakerPlaceOrder(placebet: Placebet) {
         try {
             const marketHash = await this.getBookmakerFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID, placebet.MARKET_ID);
             if (!marketHash) {
-               this.logger.error(`bookmaker market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , provider is ${placebet.PROVIDER_ID} `, BookmakerfancyService.name);
+                this.logger.error(`bookmaker market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , provider is ${placebet.PROVIDER_ID} `, BookmakerfancyService.name);
                 return await this.placebetService.updatePlaceBetError(placebet.ID, "bookmaker market not active.");
             }
 
@@ -73,27 +73,27 @@ export class BookmakerfancyService   {
             await new Promise(resolve => setTimeout(resolve, delay));
             return await this.placebetService.updatePlaceBetPennding(placebet.ID, placebet.PRICE, placebet.SIZE)
         } catch (error) {
-           this.logger.error(`book maker place bet  validation and  update : ${error}`, BookmakerfancyService.name);
+            this.logger.error(`book maker place bet  validation and  update : ${error}`, BookmakerfancyService.name);
         }
     }
 
-     private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string, MARKET_ID: string) {
+    private async getBookmakerFromCache(EVENT_ID: string, SERVICE_ID: string, PROVIDER_ID: string, MARKET_ID: string) {
         try {
             const field = CachedKeys.getBookMakerHashField(EVENT_ID, SERVICE_ID, PROVIDER_ID, MARKET_ID);
             const key = PROVIDER_ID == '4' ? mnHashKey : sbHashKey;
             const marketHash = await this.cacheService.hGet(dragonflyClient, key, field);
             return marketHash;
         } catch (error) {
-           this.logger.error(`error on get bookmaker from Cache : ${error}`, BookmakerfancyService.name);
+            this.logger.error(`error on get bookmaker from Cache : ${error}`, BookmakerfancyService.name);
         }
 
     }
 
-     async updateFancyPlaceOrder(placebet: Placebet) {
+    async updateFancyPlaceOrder(placebet: Placebet) {
         try {
             const marketHash = await this.getFancyFromCache(placebet.EVENT_ID, placebet.SERVICE_ID, placebet.PROVIDER_ID);
             if (!marketHash) {
-               this.logger.error(`fancy market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , service is ${placebet.SERVICE_ID} `, BookmakerfancyService.name);
+                this.logger.error(`fancy market not found from Cache, place bet id: ${placebet.ID} ,event id: ${placebet.EVENT_ID} , service is ${placebet.SERVICE_ID} `, BookmakerfancyService.name);
                 return await this.placebetService.updatePlaceBetError(placebet.ID, "Fancy market not active.");
             }
 
@@ -134,7 +134,7 @@ export class BookmakerfancyService   {
             return await this.placebetService.updatePlaceBetPennding(placebet.ID, placebet.PRICE, placebet.SIZE)
         }
         catch (error) {
-           this.logger.error(`fancy place bet  validation and  update : ${error}`, BookmakerfancyService.name);
+            this.logger.error(`fancy place bet  validation and  update : ${error}`, BookmakerfancyService.name);
         }
     }
 
@@ -145,7 +145,7 @@ export class BookmakerfancyService   {
             const marketHash = await this.cacheService.hGet(dragonflyClient, sbHashKey, field);
             return marketHash;
         } catch (error) {
-           this.logger.error(`error  on get fancy from cache: ${error}`, BookmakerfancyService.name);
+            this.logger.error(`error  on get fancy from cache: ${error}`, BookmakerfancyService.name);
         }
     }
 

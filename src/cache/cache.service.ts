@@ -9,7 +9,7 @@ export class CacheService implements OnModuleDestroy {
   private readonly pendingHGetRequests = new Map<string, Promise<string | null>>();
 
   constructor() {
-    this.initializeClient(configuration.dragonflyClient, process.env.DRAGONFLY_URL);
+    this.initializeClient(configuration.redisBeClient, process.env.REDIS_BE_URL);
   }
 
   private initializeClient(clientName: string, url: string) {
